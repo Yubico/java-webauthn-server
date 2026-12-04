@@ -43,8 +43,7 @@ import lombok.Value;
 /**
  * The client data represents the contextual bindings of both the Relying Party and the client.
  *
- * @see <a
- *     href="https://www.w3.org/TR/2021/REC-webauthn-2-20210408/#dictdef-collectedclientdata">§5.10.1.
+ * @see <a href="https://www.w3.org/TR/2026/REC-webauthn-3-20260825/#dictionary-client-data">§5.8.1.
  *     Client Data Used in WebAuthn Signatures (dictionary CollectedClientData) </a>
  */
 @Value
@@ -72,6 +71,10 @@ public class CollectedClientData {
    * the syntax defined by <a href="https://tools.ietf.org/html/rfc6454">RFC 6454</a>.
    */
   @NonNull private final transient String origin;
+
+  private final transient Boolean crossOrigin;
+
+  private final transient String topOrigin;
 
   /** The type of the requested operation, set by the client. */
   @NonNull private final transient String type;
@@ -106,6 +109,37 @@ public class CollectedClientData {
     } catch (NullPointerException e) {
       throw new IllegalArgumentException("Missing field: \"type\"");
     }
+
+    JsonNode crossOriginNode = clientData.get("crossOrigin");
+    ExceptionUtil.assertTrue(
+        crossOriginNode == null || crossOriginNode.isBoolean(),
+        "Field \"crossOrigin\" must be a boolean.");
+    crossOrigin = crossOriginNode == null ? null : crossOriginNode.booleanValue();
+
+    JsonNode topOriginNode = clientData.get("topOrigin");
+    ExceptionUtil.assertTrue(
+        topOriginNode == null || topOriginNode.isTextual(),
+        "Field \"topOrigin\" must be a string.");
+    topOrigin = topOriginNode == null ? null : topOriginNode.textValue();
+  }
+
+  /**
+   * Whether the request was made from a context that is not same-origin with its ancestors.
+   *
+   * <p>This member is optional.
+   */
+  public Optional<Boolean> getCrossOrigin() {
+    return Optional.ofNullable(crossOrigin);
+  }
+
+  /**
+   * The fully qualified top-level origin of the requester, if provided by the client.
+   *
+   * <p>This optional member is only set if the call was made from a context that is not same-origin
+   * with its ancestors, i.e. if {@link #getCrossOrigin() crossOrigin} is {@code true}.
+   */
+  public Optional<String> getTopOrigin() {
+    return Optional.ofNullable(topOrigin);
   }
 
   /**

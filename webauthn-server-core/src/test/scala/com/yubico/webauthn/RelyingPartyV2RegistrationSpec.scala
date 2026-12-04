@@ -98,6 +98,8 @@ import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.junit.JUnitRunner
 import org.scalatestplus.scalacheck.ScalaCheckDrivenPropertyChecks
+import uk.org.lidalia.slf4jext.Level
+import uk.org.lidalia.slf4jtest.TestLoggerFactory
 
 import java.io.IOException
 import java.math.BigInteger
@@ -161,6 +163,7 @@ class RelyingPartyV2RegistrationSpec
         Helpers.CredentialRepositoryV2.unimplemented,
       attestationTrustSource: Option[AttestationTrustSource] = None,
       origins: Option[Set[String]] = None,
+      verifyTopOrigin: Option[Predicate[Optional[String]]] = None,
       pubkeyCredParams: Option[List[PublicKeyCredentialParameters]] = None,
       testData: RegistrationTestData,
       clock: Clock = Clock.systemUTC(),
@@ -179,6 +182,7 @@ class RelyingPartyV2RegistrationSpec
     }
 
     origins.map(_.asJava).foreach(builder.origins _)
+    verifyTopOrigin.foreach(builder.verifyTopOrigin)
 
     val fro = FinishRegistrationOptions
       .builder()
@@ -584,6 +588,127 @@ class RelyingPartyV2RegistrationSpec
                   allowOriginSubdomain = true,
                 )
               }
+            }
+          }
+        }
+
+        describe("WebAuthn Level 3 crossOrigin & topOrigin validation") {
+          def advanceToCrossOriginStep(
+              crossOrigin: Boolean,
+              topOrigin: Option[String],
+              verifyTopOrigin: Option[Predicate[Optional[String]]],
+          ): FinishRegistrationSteps#Step9 = {
+            val testData =
+              RegistrationTestData.FidoU2f.BasicAttestation.editClientData {
+                json =>
+                  json.put("crossOrigin", crossOrigin)
+                  topOrigin.foreach(origin => json.put("topOrigin", origin))
+                  json
+              }
+            finishRegistration(
+              testData = testData,
+              verifyTopOrigin = verifyTopOrigin,
+            ).begin.next.next.next
+          }
+
+          def advanceToTopOriginStep(
+              crossOrigin: Boolean,
+              topOrigin: Option[String],
+              verifyTopOrigin: Option[Predicate[Optional[String]]] = None,
+          ): FinishRegistrationSteps#Step10 =
+            advanceToCrossOriginStep(
+              crossOrigin,
+              topOrigin,
+              verifyTopOrigin,
+            ).next
+
+          def checkWarningWithDefaultVerifier(
+              topOrigin: Option[String]
+          ): Unit = {
+            val log =
+              TestLoggerFactory.getTestLogger(classOf[CrossOriginValidator])
+            log.clear()
+            val step =
+              advanceToTopOriginStep(crossOrigin = true, topOrigin = topOrigin)
+            step.validations shouldBe a[Success[_]]
+            val events = log.getLoggingEvents.asScala.toList
+            events.map(_.getLevel) shouldBe List(Level.WARN)
+            events.head.getMessage should include(
+              "Accepting a cross-origin ceremony without verifying the origin."
+            )
+          }
+
+          describe("Step 9: crossOrigin") {
+            it("warns and passes by default when crossOrigin is true and topOrigin is absent.") {
+              checkWarningWithDefaultVerifier(None)
+            }
+
+            it("rejects if the policy requires a topOrigin.") {
+              val step = advanceToCrossOriginStep(true, None, Some(_.isPresent))
+              val result = step.validations
+              result shouldBe a[Failure[_]]
+              result.failed.get shouldBe an[IllegalArgumentException]
+              step.tryNext shouldBe a[Failure[_]]
+            }
+          }
+
+          describe("Step 10: topOrigin") {
+            val parent = "https://parent.example"
+            describe(s"When verifyTopOrigin allows only $parent,") {
+              val verifyParent: Predicate[Optional[String]] =
+                _.toScala.contains(parent)
+
+              it("accepts https://parent.example when crossOrigin is false.") {
+                val step = advanceToTopOriginStep(
+                  crossOrigin = false,
+                  topOrigin = Some(parent),
+                  verifyTopOrigin = Some(verifyParent),
+                )
+                step.validations shouldBe a[Success[_]]
+                step.tryNext shouldBe a[Success[_]]
+              }
+
+              it("rejects https://other.example when crossOrigin is false.") {
+                val step = advanceToTopOriginStep(
+                  crossOrigin = false,
+                  topOrigin = Some("https://other.example"),
+                  verifyTopOrigin = Some(verifyParent),
+                )
+                val result = step.validations
+                result shouldBe a[Failure[_]]
+                result.failed.get shouldBe an[IllegalArgumentException]
+                step.tryNext shouldBe a[Failure[_]]
+              }
+
+              it("accepts https://parent.example when crossOrigin is true.") {
+                val step = advanceToTopOriginStep(
+                  crossOrigin = true,
+                  topOrigin = Some(parent),
+                  verifyTopOrigin = Some(verifyParent),
+                )
+                step.validations shouldBe a[Success[_]]
+                step.tryNext shouldBe a[Success[_]]
+              }
+
+              it("rejects https://other.example when crossOrigin is true.") {
+                val step = advanceToTopOriginStep(
+                  crossOrigin = true,
+                  topOrigin = Some("https://other.example"),
+                  verifyTopOrigin = Some(verifyParent),
+                )
+                val result = step.validations
+                result shouldBe a[Failure[_]]
+                val error = result.failed.get
+                error shouldBe an[IllegalArgumentException]
+                step.tryNext shouldBe a[Failure[_]]
+                error.getMessage should include(
+                  "rejected by verifyTopOrigin: https://other.example"
+                )
+              }
+            }
+
+            it("warns and passes by default when crossOrigin is true and topOrigin is present.") {
+              checkWarningWithDefaultVerifier(Some(parent))
             }
           }
         }

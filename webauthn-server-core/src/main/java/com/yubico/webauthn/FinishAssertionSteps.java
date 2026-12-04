@@ -42,6 +42,7 @@ import java.security.PublicKey;
 import java.security.spec.InvalidKeySpecException;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import lombok.AllArgsConstructor;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
@@ -58,6 +59,7 @@ final class FinishAssertionSteps<C extends CredentialRecord> {
       response;
   private final Optional<ByteArray> callerTokenBindingId;
   private final Set<String> origins;
+  private final Predicate<Optional<String>> verifyTopOrigin;
   private final String rpId;
   private final CredentialRepositoryV2<C> credentialRepositoryV2;
   private final Optional<UsernameRepository> usernameRepository;
@@ -76,6 +78,7 @@ final class FinishAssertionSteps<C extends CredentialRecord> {
         options.getResponse(),
         options.getCallerTokenBindingId(),
         rp.getOrigins(),
+        rp.getVerifyTopOrigin(),
         rp.getIdentity().getId(),
         credRepoV2,
         Optional.of(credRepoV2),
@@ -91,6 +94,7 @@ final class FinishAssertionSteps<C extends CredentialRecord> {
         options.getResponse(),
         options.getCallerTokenBindingId(),
         rp.getOrigins(),
+        rp.getVerifyTopOrigin(),
         rp.getIdentity().getId(),
         rp.getCredentialRepository(),
         Optional.ofNullable(rp.getUsernameRepository()),
@@ -413,11 +417,13 @@ final class FinishAssertionSteps<C extends CredentialRecord> {
 
     @Override
     public void validate() {
-      final String responseOrigin = response.getResponse().getClientData().getOrigin();
+      final CollectedClientData clientData = response.getResponse().getClientData();
+      final String responseOrigin = clientData.getOrigin();
       assertTrue(
           OriginMatcher.isAllowed(responseOrigin, origins, allowOriginPort, allowOriginSubdomain),
           "Incorrect origin, please see the RelyingParty.origins setting: %s",
           responseOrigin);
+      CrossOriginValidator.validateCrossOrigin(clientData, verifyTopOrigin);
     }
 
     @Override
@@ -433,8 +439,9 @@ final class FinishAssertionSteps<C extends CredentialRecord> {
 
     @Override
     public void validate() {
-      TokenBindingValidator.validate(
-          response.getResponse().getClientData().getTokenBinding(), callerTokenBindingId);
+      final CollectedClientData clientData = response.getResponse().getClientData();
+      TokenBindingValidator.validate(clientData.getTokenBinding(), callerTokenBindingId);
+      CrossOriginValidator.validateTopOrigin(clientData, verifyTopOrigin);
     }
 
     @Override

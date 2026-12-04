@@ -63,6 +63,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import lombok.Value;
@@ -82,6 +83,7 @@ final class FinishRegistrationSteps {
       response;
   private final Optional<ByteArray> callerTokenBindingId;
   private final Set<String> origins;
+  private final Predicate<Optional<String>> verifyTopOrigin;
   private final String rpId;
   private final boolean allowUntrustedAttestation;
   private final Optional<AttestationTrustSource> attestationTrustSource;
@@ -97,6 +99,7 @@ final class FinishRegistrationSteps {
         options.getResponse(),
         options.getCallerTokenBindingId(),
         rp.getOrigins(),
+        rp.getVerifyTopOrigin(),
         rp.getIdentity().getId(),
         rp.isAllowUntrustedAttestation(),
         rp.getAttestationTrustSource(),
@@ -113,6 +116,7 @@ final class FinishRegistrationSteps {
         options.getResponse(),
         options.getCallerTokenBindingId(),
         rp.getOrigins(),
+        rp.getVerifyTopOrigin(),
         rp.getIdentity().getId(),
         rp.isAllowUntrustedAttestation(),
         rp.getAttestationTrustSource(),
@@ -220,6 +224,7 @@ final class FinishRegistrationSteps {
           OriginMatcher.isAllowed(responseOrigin, origins, allowOriginPort, allowOriginSubdomain),
           "Incorrect origin, please see the RelyingParty.origins setting: %s",
           responseOrigin);
+      CrossOriginValidator.validateCrossOrigin(clientData, verifyTopOrigin);
     }
 
     @Override
@@ -235,6 +240,7 @@ final class FinishRegistrationSteps {
     @Override
     public void validate() {
       TokenBindingValidator.validate(clientData.getTokenBinding(), callerTokenBindingId);
+      CrossOriginValidator.validateTopOrigin(clientData, verifyTopOrigin);
     }
 
     @Override

@@ -47,6 +47,8 @@ class CollectedClientDataSpec extends AnyFunSpec with Matchers {
         "challenge": "aaaa",
         "origin": "example.org",
         "type": "webauthn.create",
+        "crossOrigin": true,
+        "topOrigin": "https://parent.example",
         "authenticatorExtensions": {
           "foo": "bar"
         },
@@ -66,12 +68,38 @@ class CollectedClientDataSpec extends AnyFunSpec with Matchers {
       cd.getChallenge.getBase64Url should equal("aaaa")
       cd.getOrigin should equal("example.org")
       cd.getType should equal("webauthn.create")
+      cd.getCrossOrigin.get should equal(true)
+      cd.getTopOrigin.get should equal("https://parent.example")
       cd.getTokenBinding.get should equal(
         TokenBindingInfo.present(ByteArray.fromBase64Url("bbbb"))
       )
     }
 
+    it("does not require crossOrigin or topOrigin.") {
+      val cd = parse(
+        defaultJson
+          .deepCopy()
+          .without[ObjectNode]("crossOrigin")
+          .without[ObjectNode]("topOrigin")
+      )
+
+      cd.getCrossOrigin.isPresent should equal(false)
+      cd.getTopOrigin.isPresent should equal(false)
+    }
+
     describe("forbids null value for") {
+      it("field: crossOrigin") {
+        an[IllegalArgumentException] should be thrownBy parse(
+          defaultJson.deepCopy().set("crossOrigin", defaultJson.nullNode())
+        )
+      }
+
+      it("field: topOrigin") {
+        an[IllegalArgumentException] should be thrownBy parse(
+          defaultJson.deepCopy().set("topOrigin", defaultJson.nullNode())
+        )
+      }
+
       it("field: challenge") {
         an[IllegalArgumentException] should be thrownBy parse(
           defaultJson.set("challenge", defaultJson.nullNode())
