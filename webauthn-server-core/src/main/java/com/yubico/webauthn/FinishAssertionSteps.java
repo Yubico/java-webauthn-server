@@ -423,7 +423,7 @@ final class FinishAssertionSteps<C extends CredentialRecord> {
           OriginMatcher.isAllowed(responseOrigin, origins, allowOriginPort, allowOriginSubdomain),
           "Incorrect origin, please see the RelyingParty.origins setting: %s",
           responseOrigin);
-      CrossOriginValidator.validateCrossOrigin(clientData, verifyTopOrigin);
+      CrossOriginValidator.validate(clientData, verifyTopOrigin);
     }
 
     @Override
@@ -441,7 +441,6 @@ final class FinishAssertionSteps<C extends CredentialRecord> {
     public void validate() {
       final CollectedClientData clientData = response.getResponse().getClientData();
       TokenBindingValidator.validate(clientData.getTokenBinding(), callerTokenBindingId);
-      CrossOriginValidator.validateTopOrigin(clientData, verifyTopOrigin);
     }
 
     @Override

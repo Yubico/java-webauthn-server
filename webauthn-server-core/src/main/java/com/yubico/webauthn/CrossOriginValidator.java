@@ -20,18 +20,15 @@ class CrossOriginValidator {
         return true;
       };
 
-  static void validateCrossOrigin(
+  static void validate(
       CollectedClientData clientData, Predicate<Optional<String>> verifyTopOrigin) {
-    if (clientData.getCrossOrigin().orElse(false) && !clientData.getTopOrigin().isPresent()) {
-      verify(Optional.empty(), verifyTopOrigin);
-    }
-  }
-
-  static void validateTopOrigin(
-      CollectedClientData clientData, Predicate<Optional<String>> verifyTopOrigin) {
-    Optional<String> topOrigin = clientData.getTopOrigin();
-    if (topOrigin.isPresent()) {
-      verify(topOrigin, verifyTopOrigin);
+    if (clientData.getCrossOrigin().orElse(false)) {
+      if (clientData.getTopOrigin().isPresent()) {
+        Optional<String> topOrigin = clientData.getTopOrigin();
+        verify(topOrigin, verifyTopOrigin);
+      } else {
+        verify(Optional.empty(), verifyTopOrigin);
+      }
     }
   }
 

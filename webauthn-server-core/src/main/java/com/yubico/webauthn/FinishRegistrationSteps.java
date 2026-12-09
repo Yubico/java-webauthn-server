@@ -224,7 +224,7 @@ final class FinishRegistrationSteps {
           OriginMatcher.isAllowed(responseOrigin, origins, allowOriginPort, allowOriginSubdomain),
           "Incorrect origin, please see the RelyingParty.origins setting: %s",
           responseOrigin);
-      CrossOriginValidator.validateCrossOrigin(clientData, verifyTopOrigin);
+      CrossOriginValidator.validate(clientData, verifyTopOrigin);
     }
 
     @Override
@@ -240,7 +240,6 @@ final class FinishRegistrationSteps {
     @Override
     public void validate() {
       TokenBindingValidator.validate(clientData.getTokenBinding(), callerTokenBindingId);
-      CrossOriginValidator.validateTopOrigin(clientData, verifyTopOrigin);
     }
 
     @Override

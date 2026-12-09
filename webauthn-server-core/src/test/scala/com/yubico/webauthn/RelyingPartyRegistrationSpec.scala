@@ -606,7 +606,7 @@ class RelyingPartyRegistrationSpec
           def advanceToCrossOriginStep(
               crossOrigin: Boolean,
               topOrigin: Option[String],
-              verifyTopOrigin: Option[Predicate[Optional[String]]],
+              verifyTopOrigin: Option[Predicate[Optional[String]]] = None,
           ): FinishRegistrationSteps#Step9 = {
             val testData =
               RegistrationTestData.FidoU2f.BasicAttestation.editClientData {
@@ -621,17 +621,6 @@ class RelyingPartyRegistrationSpec
             ).begin.next.next.next
           }
 
-          def advanceToTopOriginStep(
-              crossOrigin: Boolean,
-              topOrigin: Option[String],
-              verifyTopOrigin: Option[Predicate[Optional[String]]] = None,
-          ): FinishRegistrationSteps#Step10 =
-            advanceToCrossOriginStep(
-              crossOrigin,
-              topOrigin,
-              verifyTopOrigin,
-            ).next
-
           def checkWarningWithDefaultVerifier(
               topOrigin: Option[String]
           ): Unit = {
@@ -639,7 +628,10 @@ class RelyingPartyRegistrationSpec
               TestLoggerFactory.getTestLogger(classOf[CrossOriginValidator])
             log.clear()
             val step =
-              advanceToTopOriginStep(crossOrigin = true, topOrigin = topOrigin)
+              advanceToCrossOriginStep(
+                crossOrigin = true,
+                topOrigin = topOrigin,
+              )
             step.validations shouldBe a[Success[_]]
             val events = log.getLoggingEvents.asScala.toList
             events.map(_.getLevel) shouldBe List(Level.WARN)
@@ -648,77 +640,79 @@ class RelyingPartyRegistrationSpec
             )
           }
 
-          describe("Step 9: crossOrigin") {
-            it("warns and passes by default when crossOrigin is true and topOrigin is absent.") {
+          val parent = "https://parent.example"
+
+          describe("With the default policy,") {
+            it("passes without warning when topOrigin is absent and crossOrigin is false.") {
+              val log =
+                TestLoggerFactory.getTestLogger(classOf[CrossOriginValidator])
+              log.clear()
+              val step =
+                advanceToCrossOriginStep(crossOrigin = false, topOrigin = None)
+              step.validations shouldBe a[Success[_]]
+              step.tryNext shouldBe a[Success[_]]
+              log.getLoggingEvents.asScala shouldBe empty
+            }
+
+            it("warns and passes when topOrigin is absent and crossOrigin is true.") {
               checkWarningWithDefaultVerifier(None)
             }
 
-            it("rejects if the policy requires a topOrigin.") {
-              val step = advanceToCrossOriginStep(true, None, Some(_.isPresent))
+            it(s"warns and passes when topOrigin is $parent and crossOrigin is true.") {
+              checkWarningWithDefaultVerifier(Some(parent))
+            }
+          }
+
+          describe(s"When verifyTopOrigin allows only $parent,") {
+            val verifyParent: Predicate[Optional[String]] =
+              _.toScala.contains(parent)
+
+            it("passes when topOrigin is absent and crossOrigin is false.") {
+              val step = advanceToCrossOriginStep(
+                crossOrigin = false,
+                topOrigin = None,
+                verifyTopOrigin = Some(verifyParent),
+              )
+              step.validations shouldBe a[Success[_]]
+              step.tryNext shouldBe a[Success[_]]
+            }
+
+            it(s"accepts when topOrigin is $parent and crossOrigin is true.") {
+              val step = advanceToCrossOriginStep(
+                crossOrigin = true,
+                topOrigin = Some(parent),
+                verifyTopOrigin = Some(verifyParent),
+              )
+              step.validations shouldBe a[Success[_]]
+              step.tryNext shouldBe a[Success[_]]
+            }
+
+            it("rejects when topOrigin is https://other.example and crossOrigin is true.") {
+              val step = advanceToCrossOriginStep(
+                crossOrigin = true,
+                topOrigin = Some("https://other.example"),
+                verifyTopOrigin = Some(verifyParent),
+              )
+              val result = step.validations
+              result shouldBe a[Failure[_]]
+              val error = result.failed.get
+              error shouldBe an[IllegalArgumentException]
+              step.tryNext shouldBe a[Failure[_]]
+              error.getMessage should include(
+                "rejected by verifyTopOrigin: https://other.example"
+              )
+            }
+
+            it("rejects when topOrigin is absent and crossOrigin is true.") {
+              val step = advanceToCrossOriginStep(
+                crossOrigin = true,
+                topOrigin = None,
+                verifyTopOrigin = Some(verifyParent),
+              )
               val result = step.validations
               result shouldBe a[Failure[_]]
               result.failed.get shouldBe an[IllegalArgumentException]
               step.tryNext shouldBe a[Failure[_]]
-            }
-          }
-
-          describe("Step 10: topOrigin") {
-            val parent = "https://parent.example"
-            describe(s"When verifyTopOrigin allows only $parent,") {
-              val verifyParent: Predicate[Optional[String]] =
-                _.toScala.contains(parent)
-
-              it("accepts https://parent.example when crossOrigin is false.") {
-                val step = advanceToTopOriginStep(
-                  crossOrigin = false,
-                  topOrigin = Some(parent),
-                  verifyTopOrigin = Some(verifyParent),
-                )
-                step.validations shouldBe a[Success[_]]
-                step.tryNext shouldBe a[Success[_]]
-              }
-
-              it("rejects https://other.example when crossOrigin is false.") {
-                val step = advanceToTopOriginStep(
-                  crossOrigin = false,
-                  topOrigin = Some("https://other.example"),
-                  verifyTopOrigin = Some(verifyParent),
-                )
-                val result = step.validations
-                result shouldBe a[Failure[_]]
-                result.failed.get shouldBe an[IllegalArgumentException]
-                step.tryNext shouldBe a[Failure[_]]
-              }
-
-              it("accepts https://parent.example when crossOrigin is true.") {
-                val step = advanceToTopOriginStep(
-                  crossOrigin = true,
-                  topOrigin = Some(parent),
-                  verifyTopOrigin = Some(verifyParent),
-                )
-                step.validations shouldBe a[Success[_]]
-                step.tryNext shouldBe a[Success[_]]
-              }
-
-              it("rejects https://other.example when crossOrigin is true.") {
-                val step = advanceToTopOriginStep(
-                  crossOrigin = true,
-                  topOrigin = Some("https://other.example"),
-                  verifyTopOrigin = Some(verifyParent),
-                )
-                val result = step.validations
-                result shouldBe a[Failure[_]]
-                val error = result.failed.get
-                error shouldBe an[IllegalArgumentException]
-                step.tryNext shouldBe a[Failure[_]]
-                error.getMessage should include(
-                  "rejected by verifyTopOrigin: https://other.example"
-                )
-              }
-            }
-
-            it("warns and passes by default when crossOrigin is true and topOrigin is present.") {
-              checkWarningWithDefaultVerifier(Some(parent))
             }
           }
         }

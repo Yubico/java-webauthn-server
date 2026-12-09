@@ -125,9 +125,8 @@ public class RelyingParty {
    * Decides whether to accept a cross-origin registration or assertion.
    *
    * <p>This predicate is called only when {@link CollectedClientData#getCrossOrigin() crossOrigin}
-   * is {@code true} or {@link CollectedClientData#getTopOrigin() topOrigin} is present. It receives
-   * the reported {@code topOrigin}, or {@link Optional#empty()} if omitted. Returning {@code false}
-   * rejects the ceremony.
+   * is {@code true}. It receives the reported {@code topOrigin}, or {@link Optional#empty()} if
+   * omitted. Returning {@code false} rejects the ceremony.
    *
    * <p>For backward compatibility, the default logs a warning and returns {@code true}.
    *
