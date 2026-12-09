@@ -16,7 +16,8 @@ class CrossOriginValidator {
       topOrigin -> {
         log.warn(
             "Accepting a cross-origin ceremony without verifying the origin. "
-                + "Configure verifyTopOrigin to enforce a policy.");
+                + "Configure verifyTopOrigin to enforce a policy. "
+                + "Starting in version 2.12, cross-origin ceremonies will be rejected by default.");
         return true;
       };
 
