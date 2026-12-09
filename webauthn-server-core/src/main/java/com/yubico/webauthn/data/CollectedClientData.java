@@ -127,6 +127,8 @@ public class CollectedClientData {
    * Whether the request was made from a context that is not same-origin with its ancestors.
    *
    * <p>This member is optional.
+   *
+   * @see https://www.w3.org/TR/2026/REC-webauthn-3-20260825/#dom-collectedclientdata-crossorigin
    */
   public Optional<Boolean> getCrossOrigin() {
     return Optional.ofNullable(crossOrigin);
@@ -137,6 +139,8 @@ public class CollectedClientData {
    *
    * <p>This optional member is only set if the call was made from a context that is not same-origin
    * with its ancestors, i.e. if {@link #getCrossOrigin() crossOrigin} is {@code true}.
+   *
+   * @see https://www.w3.org/TR/2026/REC-webauthn-3-20260825/#dom-collectedclientdata-toporigin
    */
   public Optional<String> getTopOrigin() {
     return Optional.ofNullable(topOrigin);

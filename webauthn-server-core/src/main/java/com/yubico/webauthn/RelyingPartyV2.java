@@ -130,8 +130,9 @@ public class RelyingPartyV2<C extends CredentialRecord> {
    *
    * <p>For backward compatibility, the default logs a warning and returns {@code true}.
    *
-   * @see <a href="https://www.w3.org/TR/webauthn-3/#sctn-validating-origin">13.4.9. Validating the
-   *     origin of a credential</a>
+   * @see <a
+   *     href="https://www.w3.org/TR/2026/REC-webauthn-3-20260825/#sctn-validating-origin">13.4.9.
+   *     Validating the origin of a credential</a>
    */
   @Builder.Default @NonNull
   private final Predicate<Optional<String>> verifyTopOrigin =
