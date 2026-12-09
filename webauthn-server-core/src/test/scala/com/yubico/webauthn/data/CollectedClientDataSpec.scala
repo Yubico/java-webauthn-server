@@ -87,6 +87,32 @@ class CollectedClientDataSpec extends AnyFunSpec with Matchers {
       cd.getTopOrigin.isPresent should equal(false)
     }
 
+    describe("forbids topOrigin when") {
+      it("crossOrigin is false.") {
+        an[IllegalArgumentException] should be thrownBy parse(
+          defaultJson.deepCopy().put("crossOrigin", false)
+        )
+      }
+
+      it("crossOrigin is missing.") {
+        an[IllegalArgumentException] should be thrownBy parse(
+          defaultJson.deepCopy().without[ObjectNode]("crossOrigin")
+        )
+      }
+    }
+
+    it("can be parsed with crossOrigin false and no topOrigin.") {
+      val cd = parse(
+        defaultJson
+          .deepCopy()
+          .put("crossOrigin", false)
+          .without[ObjectNode]("topOrigin")
+      )
+
+      cd.getCrossOrigin.get should equal(false)
+      cd.getTopOrigin.isPresent should equal(false)
+    }
+
     describe("forbids null value for") {
       it("field: crossOrigin") {
         an[IllegalArgumentException] should be thrownBy parse(

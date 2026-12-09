@@ -121,6 +121,10 @@ public class CollectedClientData {
         topOriginNode == null || topOriginNode.isTextual(),
         "Field \"topOrigin\" must be a string.");
     topOrigin = topOriginNode == null ? null : topOriginNode.textValue();
+
+    ExceptionUtil.assertTrue(
+        topOrigin == null || Boolean.TRUE.equals(crossOrigin),
+        "Field \"topOrigin\" must not be present unless \"crossOrigin\" is true.");
   }
 
   /**
@@ -128,7 +132,9 @@ public class CollectedClientData {
    *
    * <p>This member is optional.
    *
-   * @see https://www.w3.org/TR/2026/REC-webauthn-3-20260825/#dom-collectedclientdata-crossorigin
+   * @see <a
+   *     href="https://www.w3.org/TR/2026/REC-webauthn-3-20260825/#dom-collectedclientdata-crossorigin">§5.8.1
+   *     Client Data Used in WebAuthn Signatures</a>
    */
   public Optional<Boolean> getCrossOrigin() {
     return Optional.ofNullable(crossOrigin);
@@ -140,7 +146,9 @@ public class CollectedClientData {
    * <p>This optional member is only set if the call was made from a context that is not same-origin
    * with its ancestors, i.e. if {@link #getCrossOrigin() crossOrigin} is {@code true}.
    *
-   * @see https://www.w3.org/TR/2026/REC-webauthn-3-20260825/#dom-collectedclientdata-toporigin
+   * @see <a
+   *     href="https://www.w3.org/TR/2026/REC-webauthn-3-20260825/#dom-collectedclientdata-toporigin">§5.8.1
+   *     Client Data Used in WebAuthn Signatures</a>
    */
   public Optional<String> getTopOrigin() {
     return Optional.ofNullable(topOrigin);
