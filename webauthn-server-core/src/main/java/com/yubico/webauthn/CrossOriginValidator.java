@@ -24,20 +24,11 @@ class CrossOriginValidator {
   static void validate(
       CollectedClientData clientData, Predicate<Optional<String>> verifyTopOrigin) {
     if (clientData.getCrossOrigin().orElse(false)) {
-      if (clientData.getTopOrigin().isPresent()) {
-        Optional<String> topOrigin = clientData.getTopOrigin();
-        verify(topOrigin, verifyTopOrigin);
-      } else {
-        verify(Optional.empty(), verifyTopOrigin);
-      }
+      Optional<String> topOrigin = clientData.getTopOrigin();
+      assertTrue(
+          verifyTopOrigin.test(topOrigin),
+          "Cross-origin ceremony rejected by verifyTopOrigin: %s",
+          topOrigin.orElse("no top origin was provided"));
     }
-  }
-
-  private static void verify(
-      Optional<String> topOrigin, Predicate<Optional<String>> verifyTopOrigin) {
-    assertTrue(
-        verifyTopOrigin.test(topOrigin),
-        "Cross-origin ceremony rejected by verifyTopOrigin: %s",
-        topOrigin.orElse("no top origin was provided"));
   }
 }
