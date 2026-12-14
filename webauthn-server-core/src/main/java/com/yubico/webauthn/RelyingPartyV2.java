@@ -54,6 +54,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.Builder;
 import lombok.NonNull;
@@ -118,6 +119,23 @@ public class RelyingPartyV2<C extends CredentialRecord> {
    * @see #getIdentity()
    */
   @NonNull private final Set<String> origins;
+
+  /**
+   * Decides whether to accept a cross-origin registration or assertion.
+   *
+   * <p>This predicate is called only when {@link CollectedClientData#getCrossOrigin() crossOrigin}
+   * is {@code true}. It receives the reported {@code topOrigin}, or {@link Optional#empty()} if
+   * omitted. Returning {@code false} rejects the ceremony.
+   *
+   * <p>For backward compatibility, the default logs a warning and returns {@code true}.
+   *
+   * @see <a
+   *     href="https://www.w3.org/TR/2026/REC-webauthn-3-20260825/#sctn-validating-origin">13.4.9.
+   *     Validating the origin of a credential</a>
+   */
+  @Builder.Default @NonNull
+  private final Predicate<Optional<String>> verifyTopOrigin =
+      CrossOriginValidator.DEFAULT_VERIFY_TOP_ORIGIN;
 
   /**
    * An abstract database which can look up credentials, usernames and user handles from usernames,
@@ -379,6 +397,7 @@ public class RelyingPartyV2<C extends CredentialRecord> {
   private RelyingPartyV2(
       @NonNull RelyingPartyIdentity identity,
       Set<String> origins,
+      @NonNull Predicate<Optional<String>> verifyTopOrigin,
       @NonNull CredentialRepositoryV2<C> credentialRepository,
       UsernameRepository usernameRepository,
       @NonNull Optional<AppId> appId,
@@ -391,6 +410,7 @@ public class RelyingPartyV2<C extends CredentialRecord> {
       boolean validateSignatureCounter,
       Clock clock) {
     this.identity = identity;
+    this.verifyTopOrigin = verifyTopOrigin;
     this.origins =
         origins != null
             ? CollectionUtil.immutableSet(origins)

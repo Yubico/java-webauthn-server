@@ -1,3 +1,23 @@
+== Version 2.11.0 (unreleased) ==
+
+`webauthn-server-core`:
+
+New features:
+
+* Added support for the WebAuthn Level 3 `crossOrigin` and `topOrigin` client
+  data members.
+ ** `CollectedClientData` has new methods `getCrossOrigin()` and
+    `getTopOrigin()`. Both return `Optional`. Parsing rejects a `topOrigin`
+    unless `crossOrigin` is `true`.
+ ** New `RelyingPartyBuilder` and `RelyingPartyV2Builder` method
+    `verifyTopOrigin(Predicate<Optional<String>>)`. It is called during
+    registration and assertion only when `crossOrigin` is `true`, with the
+    `topOrigin` if present. If it returns `false`, the response is rejected.
+    Configure this to enforce a policy.
+    The default logs a warning and accepts. Version 2.12 will reject
+    cross-origin responses by default, so set `verifyTopOrigin` explicitly.
+
+
 == Version 2.10.1 ==
 
 `webauthn-server-attestation`:
